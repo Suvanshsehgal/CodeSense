@@ -4,9 +4,13 @@ import streamlit as st
 from app.components.sidebar import sidebar
 from app.components.uploader import uploader
 
-# Backend
+# Backend - Ingestion & Processing
 from backend.ingestion.router import handle_input
 from backend.processing.loader import process_repo, load_repo_files
+
+# Backend - Embeddings & Vector DB
+from backend.embeddings.embedder import Embedder
+from backend.vectorstore.vectordb import VectorDB
 
 st.set_page_config(page_title="Repo Analyzer", layout="wide")
 
@@ -36,7 +40,7 @@ if repo_input:
         if not files:
             st.warning("No valid files found.")
         else:
-            for file in files[:50]:  # limit for UI
+            for file in files[:50]:
                 st.text(file["path"])
 
         # -----------------------------
@@ -50,7 +54,35 @@ if repo_input:
         if not chunks:
             st.warning("No chunks generated.")
         else:
-            for i, c in enumerate(chunks[:10]):  # preview first 10
+            for i, c in enumerate(chunks[:10]):
                 st.markdown(f"**Chunk {i+1}**")
                 st.caption(f"📄 {c['file']}")
                 st.code(c["chunk"][:500], language="python")
+
+        # -----------------------------
+        # 🔍 EMBEDDINGS GENERATION
+        # -----------------------------
+        with st.spinner("🔍 Generating embeddings..."):
+            embedder = Embedder()
+
+            texts = [c["chunk"] for c in chunks]
+            metadatas = [{"file": c["file"]} for c in chunks]
+
+            embeddings = embedder.embed(texts)
+
+        # -----------------------------
+        # 💾 STORE IN VECTOR DB
+        # -----------------------------
+        with st.spinner("💾 Storing in vector database..."):
+            vectordb = VectorDB()
+            vectordb.add_embeddings(embeddings, texts, metadatas)
+
+        st.success("✅ Embeddings stored successfully!")
+
+        # -----------------------------
+        # 📊 DEBUG / STATS
+        # -----------------------------
+        st.subheader("📊 Stats")
+        st.write(f"Total Files Processed: {len(files)}")
+        st.write(f"Total Chunks Created: {len(chunks)}")
+        st.write(f"Total Embeddings Generated: {len(embeddings)}")
