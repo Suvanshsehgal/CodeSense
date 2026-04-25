@@ -96,21 +96,36 @@ if repo_input and not st.session_state.repo_processed:
         st.session_state.vectordb_ready = True
 
 # -----------------------------
-# 💬 RAG CHAT SECTION
+# 💬 CHAT SECTION (WITH MEMORY)
 # -----------------------------
 if st.session_state.vectordb_ready:
-    st.subheader("💬 Ask Questions About Repo")
+    st.subheader("💬 Chat with your Repository")
 
-    query = st.text_input("Ask anything about the repository:")
+    # Show previous messages
+    for msg in st.session_state.chat_history:
+        if msg["role"] == "user":
+            st.markdown(f"**🧑 You:** {msg['content']}")
+        else:
+            st.markdown(f"**🤖 AI:** {msg['content']}")
+
+    # Input
+    query = st.text_input("Ask a question")
 
     if query:
+        # Save user message
+        st.session_state.chat_history.append({
+            "role": "user",
+            "content": query
+        })
+
         with st.spinner("🤖 Thinking..."):
             rag = RAGPipeline()
-            answer, docs = rag.ask(query)
+            answer, docs = rag.ask(query, st.session_state.chat_history)
 
-        st.markdown("### 🧠 Answer")
-        st.write(answer)
+        # Save AI response
+        st.session_state.chat_history.append({
+            "role": "assistant",
+            "content": answer
+        })
 
-        st.markdown("### 📄 Retrieved Context")
-        for d in docs:
-            st.code(d[:300])
+        st.rerun()

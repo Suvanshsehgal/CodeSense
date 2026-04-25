@@ -1,18 +1,25 @@
-def build_prompt(query, documents):
+def build_prompt(query, documents, history=None):
     context = "\n\n".join(documents)
+
+    history_text = ""
+    if history:
+        for msg in history[-5:]:  # last 5 messages
+            role = "User" if msg["role"] == "user" else "Assistant"
+            history_text += f"{role}: {msg['content']}\n"
 
     prompt = f"""
 You are an AI code assistant.
 
-Use the following code context to answer the question.
+Conversation History:
+{history_text}
 
-Context:
+Code Context:
 {context}
 
-Question:
+Current Question:
 {query}
 
-Answer clearly and explain like a tutor.
+Answer clearly and helpfully.
 """
 
     return prompt
