@@ -1,0 +1,6 @@
+streamlit 
+langchain 
+chromadb 
+faiss-cpu 
+gitpython 
+python-dotenv
