@@ -12,29 +12,41 @@ from backend.processing.loader import process_repo, load_repo_files
 from backend.embeddings.embedder import Embedder
 from backend.vectorstore.vectordb import VectorDB
 
+# RAG
+from backend.rag.pipeline import RAGPipeline
+
 st.set_page_config(page_title="Repo Analyzer", layout="wide")
 
 st.title("📂 AI Repo Analyzer")
 
-# Sidebar input selection
+# -----------------------------
+# 🧠 SESSION STATE (IMPORTANT)
+# -----------------------------
+if "repo_processed" not in st.session_state:
+    st.session_state.repo_processed = False
+
+if "vectordb_ready" not in st.session_state:
+    st.session_state.vectordb_ready = False
+
+# Sidebar
 input_type = sidebar()
 
-# Upload / Input section
+# Upload/Input
 repo_input = uploader(input_type)
 
-# Main Logic
-if repo_input:
+# -----------------------------
+# 🚀 PROCESS REPO (ONLY ONCE)
+# -----------------------------
+if repo_input and not st.session_state.repo_processed:
+
     with st.spinner("⚙️ Processing repository..."):
         repo_path = handle_input(input_type, repo_input)
 
     if repo_path:
         st.success("✅ Repository Ready")
 
-        # -----------------------------
-        # 📁 FILE STRUCTURE PREVIEW
-        # -----------------------------
+        # 📁 File Preview
         st.subheader("📁 Repo Files Preview")
-
         files = load_repo_files(repo_path)
 
         if not files:
@@ -43,9 +55,7 @@ if repo_input:
             for file in files[:50]:
                 st.text(file["path"])
 
-        # -----------------------------
-        # 🧠 CHUNK GENERATION
-        # -----------------------------
+        # 🧠 Chunking
         with st.spinner("🧠 Processing files into chunks..."):
             chunks = process_repo(repo_path)
 
@@ -59,9 +69,7 @@ if repo_input:
                 st.caption(f"📄 {c['file']}")
                 st.code(c["chunk"][:500], language="python")
 
-        # -----------------------------
-        # 🔍 EMBEDDINGS GENERATION
-        # -----------------------------
+        # 🔍 Embeddings
         with st.spinner("🔍 Generating embeddings..."):
             embedder = Embedder()
 
@@ -70,19 +78,39 @@ if repo_input:
 
             embeddings = embedder.embed(texts)
 
-        # -----------------------------
-        # 💾 STORE IN VECTOR DB
-        # -----------------------------
+        # 💾 Vector DB
         with st.spinner("💾 Storing in vector database..."):
             vectordb = VectorDB()
             vectordb.add_embeddings(embeddings, texts, metadatas)
 
         st.success("✅ Embeddings stored successfully!")
 
-        # -----------------------------
-        # 📊 DEBUG / STATS
-        # -----------------------------
+        # 📊 Stats
         st.subheader("📊 Stats")
         st.write(f"Total Files Processed: {len(files)}")
         st.write(f"Total Chunks Created: {len(chunks)}")
         st.write(f"Total Embeddings Generated: {len(embeddings)}")
+
+        # Save state
+        st.session_state.repo_processed = True
+        st.session_state.vectordb_ready = True
+
+# -----------------------------
+# 💬 RAG CHAT SECTION
+# -----------------------------
+if st.session_state.vectordb_ready:
+    st.subheader("💬 Ask Questions About Repo")
+
+    query = st.text_input("Ask anything about the repository:")
+
+    if query:
+        with st.spinner("🤖 Thinking..."):
+            rag = RAGPipeline()
+            answer, docs = rag.ask(query)
+
+        st.markdown("### 🧠 Answer")
+        st.write(answer)
+
+        st.markdown("### 📄 Retrieved Context")
+        for d in docs:
+            st.code(d[:300])
