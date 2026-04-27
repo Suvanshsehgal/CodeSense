@@ -14,6 +14,8 @@ class RAGPipeline:
         1. Retrieve relevant chunks
         2. Build prompt (with optional chat history)
         3. Generate answer using LLM
+        
+        Returns: (answer: str, documents: list)
         """
 
         # -----------------------------
@@ -31,8 +33,24 @@ class RAGPipeline:
         prompt = build_prompt(query, documents, history)
 
         # -----------------------------
-        # 🤖 LLM GENERATION
+        # 🤖 LLM GENERATION (Single Response)
         # -----------------------------
-        answer = self.llm.generate(prompt)
-
-        return answer, documents
+        try:
+            answer = self.llm.generate(prompt)
+            
+            # Ensure we return a clean, single response string
+            if answer and isinstance(answer, str):
+                # Clean the answer - remove any trailing source documents
+                clean_answer = answer.strip()
+                
+                # Safety check: ensure no tuple stringification
+                if clean_answer.startswith("(") and ", [" in clean_answer:
+                    # Extract just the answer part if tuple was stringified
+                    clean_answer = clean_answer.split(", [")[0].strip("('\"")
+                
+                return clean_answer, documents
+            else:
+                return "Error: Empty response from LLM.", []
+                
+        except Exception as e:
+            return f"Error generating response: {str(e)}", []
